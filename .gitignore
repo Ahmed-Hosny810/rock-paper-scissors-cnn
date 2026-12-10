@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.vscode/
+# downloaded dataset (re-create with: python download_dataset.py); your cam_*.jpg photos are kept
+dataset/**/*.png

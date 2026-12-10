@@ -1,0 +1,13 @@
+mobilenet
+Test accuracy: 98.12%
+Test loss: 0.0427
+
+              precision    recall  f1-score   support
+
+       paper      1.000     0.944     0.971       124
+        rock      0.947     1.000     0.973       124
+    scissors      1.000     1.000     1.000       124
+
+    accuracy                          0.981       372
+   macro avg      0.982     0.981     0.981       372
+weighted avg      0.982     0.981     0.981       372
