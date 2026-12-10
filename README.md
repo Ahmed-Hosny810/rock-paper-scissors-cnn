@@ -26,7 +26,6 @@ MediaPipe is used only to **locate** the hand. **The CNN does the classification
 | `game.py` | Game rules and the AI opponent |
 | `play.py` | The webcam game |
 | `predict.py` | Classify image files |
-| `collect_data.py` | (Optional) capture your own hand photos for fine-tuning |
 | `download_dataset.py` | Downloads the dataset and the MediaPipe hand model |
 
 ## Setup (once, needs internet)
@@ -69,12 +68,5 @@ Keys: `SPACE` play · `A` AI mode (smart / random) · `R` reset · `Q` / `Esc` q
 - **Training control:** validation split, early stopping, learning-rate reduction, best-model checkpoint
 - **Evaluation:** test accuracy, precision / recall / F1, confusion matrix, model comparison
 - **Real-time inference:** MediaPipe hand localisation + CNN classification, averaged over 3 frames
-
-## Optional: adapt to a new camera / room
-
-```bash
-python collect_data.py               # 1 paper, 2 rock, 3 scissors, C auto-capture, Q quit
-python train.py --webcam-finetune --model mobilenet
-```
 
 Without MediaPipe (fixed box instead): set `USE_HAND_DETECTOR = False` in `config.py`, or run `python play.py --no-hand-detector`.
