@@ -4,19 +4,66 @@ Image classification of hand gestures (rock, paper, scissors) with a Convolution
 
 ## Setup
 
+### Requirements
+
+- [Python 3.13](https://www.python.org/downloads/) (3.10–3.13 also work). On Windows, tick **"Add Python to PATH"** during installation.
+- [Git](https://git-scm.com/downloads) (only needed for `git clone`)
+- A webcam
+
+### 1. Get the project
+
+**Option A — with Git:**
+
+```bash
+git clone https://github.com/<username>/rps-hand-gesture-cnn.git
+cd rps-hand-gesture-cnn
+```
+
+**Option B — without Git:** on the GitHub page click **Code → Download ZIP**, extract it, then open a terminal inside the extracted folder.
+
+### 2. Create a virtual environment and install the libraries
+
+Windows (Git Bash):
+
 ```bash
 py -3.13 -m venv .venv
-source .venv/Scripts/activate        # PowerShell: .\.venv\Scripts\Activate.ps1
+source .venv/Scripts/activate
 pip install -r requirements.txt
 ```
 
-The trained model (`models/mobilenet_cnn.keras`) and the hand detection model (`models/hand_landmarker.task`) are included, so no training or downloads are needed to play.
+Windows (PowerShell):
 
-## Playing
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+macOS / Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+The installation downloads TensorFlow and takes a few minutes. When the environment is active, the terminal prompt starts with `(.venv)`. Activate it again every time you open a new terminal.
+
+If PowerShell says that running scripts is disabled, run this once and try again:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+### 3. Play
 
 ```bash
 python play.py
 ```
+
+The trained model (`models/mobilenet_cnn.keras`) and the hand detection model (`models/hand_landmarker.task`) are included, so no training or downloads are needed.
+
+## Playing
 
 Show your hand to the camera and press **SPACE**. After the 3-2-1 countdown, you and the AI play at the same time.
 
