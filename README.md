@@ -8,16 +8,9 @@ Image classification of hand gestures (rock, paper, scissors) with a Convolution
 py -3.13 -m venv .venv
 source .venv/Scripts/activate        # PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python download_dataset.py
 ```
 
-## Training
-
-Run all cells in `notebooks/RPS_CNN_Training.ipynb`, or:
-
-```bash
-python train.py
-```
+The trained model (`models/mobilenet_cnn.keras`) and the hand detection model (`models/hand_landmarker.task`) are included, so no training or downloads are needed to play.
 
 ## Playing
 
@@ -39,8 +32,17 @@ In smart mode, the AI learns which move you tend to play next and plays the move
 ## Predicting images
 
 ```bash
-python predict.py dataset/test/rock
-python predict.py photo.jpg --show
+python predict.py photo.jpg --show       # one image
+python predict.py my_photos/             # every image in a folder
+```
+
+## Retraining (optional)
+
+Only needed to train the model again. This replaces `models/mobilenet_cnn.keras`.
+
+```bash
+python download_dataset.py           # downloads the dataset (needs internet)
+python train.py                      # or run all cells in notebooks/RPS_CNN_Training.ipynb
 ```
 
 ## Model
@@ -66,10 +68,10 @@ MediaPipe only finds where the hand is. The classification is done by the CNN.
 | File | Purpose |
 |---|---|
 | `config.py` | Settings: paths, image size, training and game parameters |
-| `download_dataset.py` | Downloads the dataset and the MediaPipe hand model |
+| `download_dataset.py` | Downloads the dataset (only needed for retraining) |
 | `data.py` | Loads the dataset and applies background augmentation |
 | `models.py` | Builds the MobileNetV2 model |
-| `train.py` | Trains the model and saves it to `models/` |
+| `train.py` | Retrains the model and saves it to `models/` |
 | `evaluate.py` | Accuracy, classification report, confusion matrix and plots |
 | `vision.py` | Webcam, hand detection and image preprocessing |
 | `game.py` | Game rules and the AI opponent |
