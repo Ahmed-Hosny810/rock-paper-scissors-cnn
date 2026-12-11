@@ -1,4 +1,4 @@
-"""Plots and evaluation: samples, augmentation, training curves, confusion matrix, comparison."""
+"""Evaluation metrics and plots."""
 
 from pathlib import Path
 
@@ -11,6 +11,7 @@ from config import CLASS_NAMES, OUTPUTS_DIR
 
 
 def _save(fig, name: str | None):
+    """Save a figure to outputs/ when a file name is given."""
     if name:
         OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
         fig.savefig(OUTPUTS_DIR / name, dpi=130, bbox_inches="tight")
@@ -18,7 +19,7 @@ def _save(fig, name: str | None):
 
 
 def plot_samples(dataset: tf.data.Dataset, title: str = "Samples", n: int = 8, save_as: str | None = None):
-    """Show the first n images of a dataset with their labels."""
+    """Show sample images with their labels."""
     images, labels = next(iter(dataset))
     n = min(n, int(images.shape[0]))
     fig, axes = plt.subplots(1, n, figsize=(2 * n, 2.4))
@@ -32,7 +33,7 @@ def plot_samples(dataset: tf.data.Dataset, title: str = "Samples", n: int = 8, s
 
 
 def plot_augmentation(dataset: tf.data.Dataset, augmentation: tf.keras.Model, n: int = 6, save_as: str | None = None):
-    """Show one image and n random augmented versions of it."""
+    """Show one image and several augmented versions of it."""
     images, labels = next(iter(dataset))
     image = images[:1]
     fig, axes = plt.subplots(1, n + 1, figsize=(2 * (n + 1), 2.4))
@@ -48,7 +49,7 @@ def plot_augmentation(dataset: tf.data.Dataset, augmentation: tf.keras.Model, n:
 
 
 def plot_history(history: dict, title: str, fine_tune_start: int | None = None, save_as: str | None = None):
-    """Accuracy and loss curves for training and validation."""
+    """Plot training and validation accuracy and loss."""
     epochs = range(1, len(history["accuracy"]) + 1)
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
     for ax, metric in zip(axes, ["accuracy", "loss"]):
@@ -65,7 +66,7 @@ def plot_history(history: dict, title: str, fine_tune_start: int | None = None, 
 
 
 def evaluate_model(model: tf.keras.Model, test_ds: tf.data.Dataset, name: str) -> dict:
-    """Test accuracy, classification report and confusion matrix (also saved to outputs/)."""
+    """Compute test accuracy, classification report and confusion matrix."""
     loss, acc = model.evaluate(test_ds, verbose=0)
     y_true = np.concatenate([y.numpy() for _, y in test_ds])
     y_pred = np.argmax(model.predict(test_ds, verbose=0), axis=1)
@@ -84,6 +85,7 @@ def evaluate_model(model: tf.keras.Model, test_ds: tf.data.Dataset, name: str) -
 
 
 def plot_confusion_matrix(cm: np.ndarray, title: str, save_as: str | None = None):
+    """Plot a confusion matrix."""
     fig, ax = plt.subplots(figsize=(5, 4.3))
     ax.imshow(cm, cmap="Blues")
     ax.set(xticks=range(len(CLASS_NAMES)), yticks=range(len(CLASS_NAMES)),
@@ -97,22 +99,8 @@ def plot_confusion_matrix(cm: np.ndarray, title: str, save_as: str | None = None
     return _save(fig, save_as)
 
 
-def plot_comparison(results: list[dict], save_as: str | None = "model_comparison.png"):
-    """Bar chart of test accuracy for each model."""
-    names = [r["name"] for r in results]
-    accs = [r["accuracy"] * 100 for r in results]
-    fig, ax = plt.subplots(figsize=(5, 4))
-    bars = ax.bar(names, accs, color=["#7F77DD", "#1D9E75"][: len(names)])
-    ax.bar_label(bars, fmt="%.1f%%")
-    ax.set_ylim(0, 105)
-    ax.set_ylabel("test accuracy (%)")
-    ax.set_title("Model comparison")
-    fig.tight_layout()
-    return _save(fig, save_as)
-
-
 def plot_predictions(model: tf.keras.Model, dataset: tf.data.Dataset, n: int = 8, save_as: str | None = None):
-    """Show test images with the predicted class and confidence (green = correct, red = wrong)."""
+    """Show predictions on test images (green = correct, red = wrong)."""
     images, labels = next(iter(dataset.unbatch().shuffle(500, seed=1).batch(n)))
     probs = model.predict(images, verbose=0)
     fig, axes = plt.subplots(1, n, figsize=(2 * n, 2.6))

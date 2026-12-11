@@ -1,72 +1,84 @@
-# AI Rock-Paper-Scissors — CNN Image Classification & Hand Gesture Recognition
+# Rock-Paper-Scissors Hand Gesture Recognition with CNNs
 
-Computer Vision practical project:
+Image classification of hand gestures (rock, paper, scissors) with a Convolutional Neural Network, and a webcam game against an AI opponent.
 
-1. **Image classification with CNNs** — classify hand images as *rock*, *paper* or *scissors*, comparing
-   - **Model 1:** a custom CNN built and trained from scratch
-   - **Model 2:** MobileNetV2 with transfer learning (pretrained on ImageNet, then fine-tuned)
-2. **AI Rock-Paper-Scissors game** — play against the computer through the webcam; your gesture is recognised by the CNN.
-
-```
-webcam frame ─► MediaPipe finds the hand ─► crop ─► CNN ─► rock / paper / scissors ─► game vs AI
-```
-MediaPipe is used only to **locate** the hand. **The CNN does the classification.**
-
-## Project structure
-
-| File | Purpose |
-|---|---|
-| `notebooks/RPS_CNN_Training.ipynb` | Step-by-step: dataset → augmentation → both CNNs → training → evaluation → comparison |
-| `config.py` | All settings (paths, image size, epochs, learning rates) |
-| `data.py` | Dataset download, loading (`tf.data`), background augmentation |
-| `models.py` | The two CNN architectures |
-| `train.py` | Training functions + command line training |
-| `evaluate.py` | Accuracy, classification report, confusion matrix, plots |
-| `vision.py` | Webcam, MediaPipe hand detection and cropping, CNN preprocessing |
-| `game.py` | Game rules and the AI opponent |
-| `play.py` | The webcam game |
-| `predict.py` | Classify image files |
-| `download_dataset.py` | Downloads the dataset and the MediaPipe hand model |
-
-## Setup (once, needs internet)
+## Setup
 
 ```bash
 py -3.13 -m venv .venv
-source .venv/Scripts/activate        # Git Bash   (PowerShell: .\.venv\Scripts\Activate.ps1)
+source .venv/Scripts/activate        # PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python download_dataset.py           # dataset + models/hand_landmarker.task
+python download_dataset.py
 ```
 
-## Train
+## Training
 
-Either open `notebooks/RPS_CNN_Training.ipynb` and run all cells (recommended for the presentation), or:
+Run all cells in `notebooks/RPS_CNN_Training.ipynb`, or:
 
 ```bash
-python train.py                      # trains both CNNs and compares them
+python train.py
 ```
 
-Results go to `outputs/` (training curves, confusion matrices, comparison chart, reports) and the models to `models/`.
-
-## Use
+## Playing
 
 ```bash
-python play.py                       # game with the MobileNetV2 CNN
-python play.py --model custom        # game with the custom CNN
-python predict.py dataset/test/rock  # classify every image in a folder
+python play.py
 ```
 
-**Game:** show your hand (a green box follows it) → press **SPACE** → **3, 2, 1** → you and the AI play at the same moment → result → **SPACE** for the next round.
-Keys: `SPACE` play · `A` AI mode (smart / random) · `R` reset · `Q` / `Esc` quit.
+Show your hand to the camera and press **SPACE**. After the 3-2-1 countdown, you and the AI play at the same time.
 
-**AI opponent:** in *random* mode it picks uniformly. In *smart* mode it learns your habits — it counts which move you usually play after each move (a Markov chain), predicts your next move and plays what beats it (with 20% randomness).
+| Key | Action |
+|---|---|
+| SPACE | Play a round |
+| A | Switch AI mode (smart / random) |
+| R | Reset the score |
+| Q / ESC | Quit |
 
-## Main techniques
+In smart mode, the AI learns which move you tend to play next and plays the move that beats it.
 
-- **CNN layers:** Conv2D, BatchNormalization, ReLU, MaxPooling, Dropout, GlobalAveragePooling, Dense, Softmax
-- **Data augmentation:** flip, rotation, zoom, shift, contrast, brightness + **random background replacement**
-- **Transfer learning:** frozen pretrained base → train new head → fine-tune top 40 layers with a small learning rate
-- **Training control:** validation split, early stopping, learning-rate reduction, best-model checkpoint
-- **Evaluation:** test accuracy, precision / recall / F1, confusion matrix, model comparison
-- **Real-time inference:** MediaPipe hand localisation + CNN classification, averaged over 3 frames
+## Predicting images
 
-Without MediaPipe (fixed box instead): set `USE_HAND_DETECTOR = False` in `config.py`, or run `python play.py --no-hand-detector`.
+```bash
+python predict.py dataset/test/rock
+python predict.py photo.jpg --show
+```
+
+## Model
+
+**MobileNetV2 with transfer learning** — test accuracy **98.1%** (365 of 372 test images).
+
+- MobileNetV2 pretrained on ImageNet, without its original 1000-class classifier
+- New head: GlobalAveragePooling → Dropout(0.3) → Dense(3, softmax)
+- Stage 1: base frozen, only the new head is trained (learning rate 1e-3)
+- Stage 2: the top 40 layers are fine-tuned (learning rate 1e-5)
+- Data augmentation: flip, rotation, zoom, shift, contrast, brightness and random background replacement
+
+## How it works
+
+```
+Webcam frame → MediaPipe locates the hand → hand crop → CNN → rock / paper / scissors → game
+```
+
+MediaPipe only finds where the hand is. The classification is done by the CNN.
+
+## Project files
+
+| File | Purpose |
+|---|---|
+| `config.py` | Settings: paths, image size, training and game parameters |
+| `download_dataset.py` | Downloads the dataset and the MediaPipe hand model |
+| `data.py` | Loads the dataset and applies background augmentation |
+| `models.py` | Builds the MobileNetV2 model |
+| `train.py` | Trains the model and saves it to `models/` |
+| `evaluate.py` | Accuracy, classification report, confusion matrix and plots |
+| `vision.py` | Webcam, hand detection and image preprocessing |
+| `game.py` | Game rules and the AI opponent |
+| `play.py` | The webcam game |
+| `predict.py` | Classifies image files |
+| `notebooks/RPS_CNN_Training.ipynb` | Step-by-step training and evaluation |
+| `models/` | Trained model and the hand detection model |
+| `outputs/` | Training curves, confusion matrix and report |
+
+## Dataset
+
+[Rock Paper Scissors dataset](https://laurencemoroney.com/datasets.html) by Laurence Moroney: 2,520 training images and 372 test images.

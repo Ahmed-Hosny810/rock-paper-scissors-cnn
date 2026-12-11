@@ -1,15 +1,7 @@
-"""AI Rock-Paper-Scissors with CNN-based hand gesture recognition.
+"""Webcam Rock-Paper-Scissors game against the AI, using the CNN to recognise the player's hand.
 
-Round flow: SPACE -> 3, 2, 1 countdown -> you and the AI play at the same moment
--> result -> SPACE for the next round.
-
-Pipeline for your move:  webcam frame -> MediaPipe finds the hand -> crop -> CNN -> rock/paper/scissors
-The CNN runs only at the moment of play (3 frames averaged), so the game stays light.
-
-    python play.py                     # uses the MobileNetV2 CNN
-    python play.py --model custom      # uses the custom CNN
-    python play.py --no-hand-detector  # fixed box instead of MediaPipe
-Keys: SPACE play | A switch AI mode (smart/random) | R reset | Q / ESC quit
+Usage: python play.py [--ai smart|random] [--no-hand-detector]
+Keys: SPACE play, A switch AI mode, R reset, Q/ESC quit
 """
 
 import argparse
@@ -36,9 +28,8 @@ PANEL_BG, BOX_BG = (30, 32, 38), (45, 48, 56)
 RESULT_TEXT = {"player": ("YOU WIN!", GREEN), "ai": ("AI WINS!", RED), "draw": ("DRAW!", YELLOW)}
 
 
-# ---------------------------------------------------------------- drawing
 def text_c(img, text, cx, cy, scale, color, thick=2, outline=True):
-    """Centred text with an optional dark outline."""
+    """Draw centred text with an optional outline."""
     (w, h), _ = cv2.getTextSize(text, FONT, scale, thick)
     org = (int(cx - w / 2), int(cy + h / 2))
     if outline:
@@ -47,13 +38,14 @@ def text_c(img, text, cx, cy, scale, color, thick=2, outline=True):
 
 
 def bottom_bar(img, text, color=WHITE):
+    """Draw a message bar at the bottom of the frame."""
     h, w = img.shape[:2]
     cv2.rectangle(img, (0, h - 48), (w, h), (20, 20, 20), -1)
     text_c(img, text, w // 2, h - 24, 0.7, color, 2, outline=False)
 
 
 def load_ai_images() -> dict:
-    """One dataset image per class to show the AI's move."""
+    """Load one dataset image per class to show the AI's move."""
     imgs = {}
     for cls in CLASS_NAMES:
         files = sorted(p for p in (TEST_DIR / cls).glob("*") if p.is_file()) if (TEST_DIR / cls).exists() else []
@@ -63,7 +55,7 @@ def load_ai_images() -> dict:
 
 
 def draw_icon(panel, move, cx, cy):
-    """Fallback drawing if no dataset image is available."""
+    """Draw a simple shape when no dataset image is available."""
     if move == "rock":
         cv2.circle(panel, (cx, cy), 55, (220, 180, 60), -1)
     elif move == "paper":
@@ -73,7 +65,8 @@ def draw_icon(panel, move, cx, cy):
         cv2.line(panel, (cx + 40, cy + 50), (cx - 40, cy - 50), (80, 160, 255), 10)
 
 
-def build_panel(h, state, result, scores, ai_imgs, ai_mode, model_name):
+def build_panel(h, state, result, scores, ai_imgs, ai_mode):
+    """Draw the right-hand panel: AI move, result and score."""
     panel = np.full((h, PANEL_W, 3), PANEL_BG, np.uint8)
     cx = PANEL_W // 2
     text_c(panel, "AI", cx, 28, 0.9, YELLOW, 2, False)
@@ -106,27 +99,26 @@ def build_panel(h, state, result, scores, ai_imgs, ai_mode, model_name):
 
     sy = by + 74
     text_c(panel, f"YOU {scores['player']}   DRAW {scores['draw']}   AI {scores['ai']}", cx, sy, 0.6, WHITE, 2, False)
-    text_c(panel, f"AI mode: {ai_mode.upper()}   CNN: {model_name}", cx, sy + 28, 0.45, GREY, 1, False)
+    text_c(panel, f"AI mode: {ai_mode.upper()}", cx, sy + 28, 0.45, GREY, 1, False)
     text_c(panel, "SPACE play  A mode  R reset  Q quit", cx, h - 16, 0.45, GREY, 1, False)
     return panel
 
 
-# ---------------------------------------------------------------- main loop
 def main():
+    """Run the game loop."""
     ap = argparse.ArgumentParser(description="Play Rock-Paper-Scissors against the AI.")
     ap.add_argument("--camera", type=int, default=0)
-    ap.add_argument("--model", choices=["custom", "mobilenet"], default=None)
     ap.add_argument("--no-hand-detector", action="store_true", help="Use a fixed box instead of MediaPipe")
     ap.add_argument("--ai", choices=["smart", "random"], default="smart")
     args = ap.parse_args()
 
-    model, model_name = load_cnn(args.model)
+    model = load_cnn()
 
     @tf.function(input_signature=[tf.TensorSpec([1, *INPUT_SHAPE], tf.float32)])
     def infer(x):
         return model(x, training=False)
 
-    infer(tf.zeros([1, *INPUT_SHAPE]))                 # compile once so the first round is smooth
+    infer(tf.zeros([1, *INPUT_SHAPE]))   # warm-up
 
     locator = HandLocator(use_detector=USE_HAND_DETECTOR and not args.no_hand_detector)
     ai = AIOpponent(mode=args.ai)
@@ -134,11 +126,11 @@ def main():
     cap = open_camera(args.camera)
 
     scores = {"player": 0, "draw": 0, "ai": 0}
-    state, result = "idle", None                        # idle -> countdown -> shoot -> result
+    state, result = "idle", None   # idle -> countdown -> shoot -> result
     t_count = t_shoot = 0.0
     shoot_probs, frozen, frozen_box = [], None, None
     fails = 0
-    print(__doc__.split("\n\n")[-1])
+    print("Keys: SPACE play, A switch AI mode, R reset, Q/ESC quit")
 
     while True:
         ok, frame = cap.read()
@@ -182,14 +174,14 @@ def main():
                     idx = int(np.argmax(probs))
                     result.update(player=CLASS_NAMES[idx], conf=float(probs[idx]))
                     if result["conf"] >= MIN_CONFIDENCE:
-                        ai_move = ai.choose()              # AI decides without seeing your move
+                        ai_move = ai.choose()
                         winner = decide_winner(result["player"], ai_move)
                         ai.observe(result["player"])
                         scores[winner] += 1
                         result.update(ok=True, ai=ai_move, winner=winner)
                 frozen, state = frame.copy(), "result"
 
-        # ---------------------------------------------------------- draw
+        # Draw
         view = frozen.copy() if state == "result" else frame
         fh, fw = view.shape[:2]
         shown_box = frozen_box if state == "result" else box
@@ -228,7 +220,7 @@ def main():
                 text_c(view, f"Not sure ({result['player']} {result['conf'] * 100:.0f}%)", fw // 2, 40, 0.9, RED, 2)
             bottom_bar(view, "Press SPACE for the next round")
 
-        panel = build_panel(fh, state, result, scores, ai_imgs, ai.mode, model_name)
+        panel = build_panel(fh, state, result, scores, ai_imgs, ai.mode)
         cv2.imshow(WINDOW, np.hstack([view, panel]))
 
     cap.release()

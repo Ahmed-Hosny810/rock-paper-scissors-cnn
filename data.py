@@ -1,4 +1,4 @@
-"""Dataset: download, loading with tf.data, and background augmentation."""
+"""Dataset download, loading and background augmentation."""
 
 import shutil
 import tempfile
@@ -26,9 +26,8 @@ from config import (
 )
 
 
-# ---------------------------------------------------------------- download
 def count_images(split_dir: Path = TRAIN_DIR) -> dict[str, int]:
-    """Number of image files per class in a split folder."""
+    """Count the images in each class folder."""
     return {
         cls: len([p for p in (split_dir / cls).glob("*") if p.is_file()]) if (split_dir / cls).exists() else 0
         for cls in CLASS_NAMES
@@ -36,13 +35,13 @@ def count_images(split_dir: Path = TRAIN_DIR) -> dict[str, int]:
 
 
 def _download_and_extract(url: str, target_dir: Path) -> None:
+    """Download a zip file and copy its class folders into target_dir."""
     with tempfile.TemporaryDirectory() as tmp:
         zip_path = Path(tmp) / "data.zip"
         print(f"Downloading {url} ...")
         urllib.request.urlretrieve(url, zip_path)
         with zipfile.ZipFile(zip_path) as zf:
             zf.extractall(tmp)
-        # find the folder that contains rock/ paper/ scissors/
         source = next(
             d for d in Path(tmp).rglob("*") if d.is_dir() and all((d / c).is_dir() for c in CLASS_NAMES)
         )
@@ -54,7 +53,7 @@ def _download_and_extract(url: str, target_dir: Path) -> None:
 
 
 def download_dataset(force: bool = False) -> None:
-    """Download Laurence Moroney's Rock-Paper-Scissors dataset into dataset/train and dataset/test."""
+    """Download the Rock-Paper-Scissors dataset if it is not already present."""
     if not force and all(count_images(TRAIN_DIR).values()) and all(count_images(TEST_DIR).values()):
         print("Dataset already present.")
     else:
@@ -65,9 +64,8 @@ def download_dataset(force: bool = False) -> None:
     print(f"Test:  {count_images(TEST_DIR)}")
 
 
-# ---------------------------------------------------------------- background augmentation
 def random_backgrounds(batch: tf.Tensor) -> tf.Tensor:
-    """Random backgrounds: plain colours, smooth gradients, blotchy textures, plus noise."""
+    """Generate random backgrounds: plain colours, gradients and textures."""
     color = tf.random.uniform([batch, 1, 1, 3], 0, 255)
     smooth = tf.image.resize(tf.random.uniform([batch, 4, 4, 3], 0, 255), [IMG_HEIGHT, IMG_WIDTH])
     texture = tf.image.resize(tf.random.uniform([batch, 16, 16, 3], 0, 255), [IMG_HEIGHT, IMG_WIDTH])
@@ -80,25 +78,19 @@ def random_backgrounds(batch: tf.Tensor) -> tf.Tensor:
 
 
 def replace_white_background(images: tf.Tensor, labels: tf.Tensor):
-    """Swap the white background of training images for a random one.
-
-    The CNN then cannot use the background as a clue, so it focuses on the hand shape
-    and keeps working in a new room.
-    """
+    """Replace the white background of training images with a random one."""
     images = tf.cast(images, tf.float32)
     batch = tf.shape(images)[0]
     mask = tf.cast(tf.reduce_min(images, axis=-1, keepdims=True) > WHITE_THRESHOLD, tf.float32)
-    # morphological opening removes small bright spots on the skin, keeping only the real background
-    mask = -tf.nn.max_pool2d(-mask, ksize=7, strides=1, padding="SAME")   # erosion
-    mask = tf.nn.max_pool2d(mask, ksize=7, strides=1, padding="SAME")     # dilation
-    mask = tf.nn.avg_pool2d(mask, ksize=3, strides=1, padding="SAME")     # soft edges
+    mask = -tf.nn.max_pool2d(-mask, ksize=7, strides=1, padding="SAME")  # erosion
+    mask = tf.nn.max_pool2d(mask, ksize=7, strides=1, padding="SAME")    # dilation
+    mask = tf.nn.avg_pool2d(mask, ksize=3, strides=1, padding="SAME")    # soft edges
     mask *= tf.cast(tf.random.uniform([batch, 1, 1, 1]) < BACKGROUND_AUG_PROB, tf.float32)
     return images * (1 - mask) + random_backgrounds(batch) * mask, labels
 
 
-# ---------------------------------------------------------------- loading
 def load_datasets(batch_size: int = BATCH_SIZE, background_aug: bool = True):
-    """Return (train_ds, val_ds, test_ds). Images are float 0-255, labels are integers 0-2."""
+    """Load the train, validation and test sets as tf.data datasets."""
     if not all(count_images(TRAIN_DIR).values()):
         raise FileNotFoundError("Dataset missing. Run: python download_dataset.py")
 

@@ -1,4 +1,4 @@
-"""Download the dataset and the MediaPipe hand model (run once, needs internet)."""
+"""Downloads the dataset and the MediaPipe hand model."""
 
 from data import download_dataset
 from vision import ensure_hand_model
