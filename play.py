@@ -6,6 +6,7 @@ Keys: SPACE play, A switch AI mode, R reset, Q/ESC quit
 
 import argparse
 import time
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -20,6 +21,7 @@ SHOOT_FRAMES = 3
 SHOOT_TIMEOUT = 0.8
 PANEL_W = 320
 AI_IMG = 200
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 
 WHITE, GREY, YELLOW = (255, 255, 255), (160, 160, 165), (0, 220, 255)
@@ -45,10 +47,12 @@ def bottom_bar(img, text, color=WHITE):
 
 
 def load_ai_images() -> dict:
-    """Load one dataset image per class to show the AI's move."""
+    """Load one image per class to show the AI's move (assets/ first, then the dataset)."""
     imgs = {}
     for cls in CLASS_NAMES:
-        files = sorted(p for p in (TEST_DIR / cls).glob("*") if p.is_file()) if (TEST_DIR / cls).exists() else []
+        files = [ASSETS_DIR / f"{cls}.png"] if (ASSETS_DIR / f"{cls}.png").is_file() else []
+        if not files and (TEST_DIR / cls).exists():
+            files = sorted(p for p in (TEST_DIR / cls).glob("*") if p.is_file())
         img = cv2.imread(str(files[0])) if files else None
         imgs[cls] = cv2.resize(img, (AI_IMG, AI_IMG)) if img is not None else None
     return imgs

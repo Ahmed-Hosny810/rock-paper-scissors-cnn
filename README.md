@@ -126,6 +126,7 @@ MediaPipe only finds where the hand is. The classification is done by the CNN.
 | `predict.py` | Classifies image files |
 | `notebooks/RPS_CNN_Training.ipynb` | Step-by-step training and evaluation |
 | `models/` | Trained model and the hand detection model |
+| `assets/` | The three images shown for the AI's move |
 | `outputs/` | Training curves, confusion matrix and report |
 
 ## Dataset
